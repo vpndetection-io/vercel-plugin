@@ -24,13 +24,15 @@ From here on a VPN or Tor visitor gets a `403`: a short page in a browser, JSON 
 
 ### In an app you already have
 
-Copy `proxy.ts` and `lib/` into the app's root and install what they import:
+This takes Next.js 16, on Vercel. Copy `proxy.ts` and `lib/` to where your `app` folder is, which is `src/` in some projects, and install what they import:
 
 ```bash
 npm install vpndetection vpndetection-next zod
 ```
 
-They import each other with their `.ts` endings, so `tsconfig.json` needs `allowImportingTsExtensions` set to `true`. An app can have one `proxy.ts`. If yours is taken, name this one something else, call its `proxy` function from yours, and return what it returns whenever that is a refusal.
+They import each other with their `.ts` endings, so `tsconfig.json` needs `allowImportingTsExtensions` set to `true`. An app can have one `proxy.ts`. If you have your own, name this one `visitor-check.ts`, do your redirects first, and end on `return check(request)`, with `check` being its `proxy` function. Don't answer with a `NextResponse.next()` of your own instead: the header a visitor forged would reach your pages, and the real one wouldn't.
+
+Vercel writes the visitor's address into `X-Forwarded-For` itself. On a server of your own a visitor can write it, so set up [the address your framework trusts](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=vercel-plugin) before you use this there.
 
 ## Keep the site open and guard one offer
 
@@ -104,13 +106,13 @@ These are environment variables, under **Settings** > **Environment Variables** 
 | `TIMEOUT_MS` | `2500` | the longest a lookup may hold up a request |
 | `CACHE_TTL` | `3600` | how many seconds an answer is kept |
 
-`ALLOW_PATHS` looks at the path as it was sent. `/webhooks/..%2Fadmin` is checked although it starts with an allowed prefix, and `/webhooks/group%2Fproject` isn't.
+A path has to stay inside the prefix that `ALLOW_PATHS` names. `/webhooks/..%2Fadmin` is checked although it starts with an allowed prefix, and `/webhooks/group%2Fproject` isn't.
 
 ## Costs and failures
 
 Each running copy of the proxy remembers an address for an hour, so a visitor who opens ten pages costs one lookup, or a few on a busy site. Next.js's own files under `/_next` are never looked up. Your files in `public/` are, because `/blog/a.png` can just as well be a page. Put their folder in `ALLOW_PATHS` if you don't want that.
 
-When there is no answer, the visitor gets in and `error` says why: `network` if none came in time, `quota_exceeded` once your quota is used, `unauthorized` for a key that was refused. After three lookups in a row without an answer, the proxy stops asking for half a minute, so an outage doesn't slow every page down. A misspelled setting turns the whole check off, and the log and the template's page name it.
+When there is no answer, the visitor gets in and `error` says why: `network` if none came in time, `quota_exceeded` once your quota is used, `unauthorized` for a key that was refused. After three lookups in a row without an answer, or one that says the key or the quota is no good, the proxy stops asking for half a minute, so an outage doesn't slow every page down. A setting whose value makes no sense turns the whole check off. The template's page names the setting, and the log says what's wrong with it.
 
 ## What it sends
 

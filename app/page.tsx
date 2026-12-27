@@ -184,11 +184,12 @@ function Choices({ settings: chosen }: { settings: Settings }) {
 }
 
 function Problems() {
+    const wrong = problems.map((problem) => problem.split(' ', 1)[0]);
     return (
         <section className="card" aria-labelledby="problems">
             <h2 id="problems">Fix these first</h2>
-            <p className="note">Everybody gets in unchecked until these environment variables are right:</p>
-            <ul className="problems">{problems.map((problem) => <li key={problem}><code>{problem}</code></li>)}</ul>
+            <p className="note">Everybody gets in unchecked until these environment variables are right. Your project’s log says what is wrong with each:</p>
+            <ul className="problems">{wrong.map((name) => <li key={name}><code translate="no">{name}</code></li>)}</ul>
         </section>
     );
 }

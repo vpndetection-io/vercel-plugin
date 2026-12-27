@@ -70,6 +70,9 @@ const schema = z.object({
     CACHE_TTL: whole(3600, 0, 86_400),
 });
 
+/** The name of every setting. */
+export const SETTINGS: readonly string[] = Object.keys(schema.shape);
+
 /** The settings these values hold, or every problem with them, each opening with the setting's name. */
 export function parseSettings(env: Env): Parsed {
     const parsed = schema.safeParse(env);
