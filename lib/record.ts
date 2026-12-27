@@ -10,7 +10,7 @@ export const RECORD_HEADER = 'x-vpndetection';
 const MAX_LENGTH = 7000;
 
 // What a longer record leaves out, in this order: a list that can run long, and registry detail. One that is still too
-// long keeps the flags alone.
+// long keeps the flags, and the two objects every answer has with their texts cut.
 const TRIMMED_FIRST = ['web', 'abuse'] as const satisfies (keyof LookupResponse)[];
 
 /** What reaches your site in {@link RECORD_HEADER}, as JSON. */
@@ -74,8 +74,12 @@ export function headerValue(record: VisitorRecord): string {
         value = asciiJson({ ...record, result: result });
     }
     if (value.length > MAX_LENGTH) {
-        const flags = Object.entries(result).filter(([key]) => key === 'ip' || key.startsWith('is_'));
-        value = asciiJson({ ...record, result: Object.fromEntries(flags) });
+        const { location, asn } = record.result;
+        const flags = Object.fromEntries(Object.entries(result).filter(([key]) => key === 'ip' || key.startsWith('is_')));
+        value = asciiJson({ ...record, result: { ...flags, location: location, asn: asn } });
+        if (value.length > MAX_LENGTH) {
+            value = asciiJson({ ...record, result: { ...flags, location: cut(location), asn: cut(asn) } });
+        }
     }
     return value;
 }
@@ -90,6 +94,13 @@ export function readVisitor(headers: { get(name: string): string | null }): Visi
     } catch {
         return undefined;
     }
+}
+
+// A character past the first 65,536 is two units, and half of one is no JSON to a strict reader.
+function cut(from: object | undefined): object | undefined {
+    return from === undefined ? undefined : Object.fromEntries(Object.entries(from).map(([key, value]: [string, unknown]) => (
+        [key, typeof value === 'string' ? value.slice(0, 40).replace(/[\ud800-\udbff]$/, '') : value]
+    )));
 }
 
 // A header value is bytes, so a city or a company named in another script travels as JSON's own escapes.

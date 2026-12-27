@@ -101,21 +101,25 @@ export function parseSettings(env: Env): Parsed {
     };
 }
 
-// A step up or in place, with either slash and with the semicolon a Java server ends a part of a path at.
-const DOTS = /(?:^|[/\\])\.\.?(?:[/\\;]|$)/;
+// A step up or in place, with either slash, with the semicolon a Java server ends a part of a path at, and with the marks
+// a path itself ends at.
+const DOTS = /(?:^|[/\\])\.\.?(?:[/\\;?#]|$)/;
 
 /**
  * Whether what follows an allowed path can lead out of it: `/webhooks/..%2Fadmin` is `/admin` to many servers, and
- * `/webhooks/..%252Fadmin` where a proxy and an app each decode it once. An escape that hides no step is let be.
+ * `/webhooks/..%252Fadmin` where a proxy and an app each decode it once. An escape that hides no step is let be. Control
+ * characters and spaces count for nothing, since a URL parser drops a tab between two dots, and a NUL also as the end of
+ * the path, which it is to a server that reads a C string.
  */
 function leadsOut(rest: string): boolean {
     let text = rest;
-    for (let round = 0; round < 4; round++) {
-        if (DOTS.test(text)) {
+    for (let i = 0; i < 4; i++) {
+        const bare = [...text].filter((char) => char > ' ').join('');
+        if (DOTS.test(text.replaceAll('\0', '/')) || DOTS.test(bare)) {
             return true;
         }
-        const decoded = text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-        if (decoded === text) {
+        const decoded = bare.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+        if (decoded === bare) {
             return false;
         }
         text = decoded;
@@ -125,11 +129,12 @@ function leadsOut(rest: string): boolean {
 
 /**
  * Whether `ALLOW_IPS` or `ALLOW_PATHS` keeps a request to `url`, or to a path alone, from being looked up. It is judged as
- * the platform handed it over: `/webhooks//../admin` parses to `/webhooks/admin`, and a server that merges slashes first
- * reads `/admin`. What an allowed path itself holds is the owner's word, so only what follows it is judged.
+ * the platform hands it over, unparsed where it can be: `/webhooks//../admin` parses to `/webhooks/admin`, and a server
+ * that merges slashes first reads `/admin`. What an allowed path itself holds is the owner's word, so only what follows it
+ * is judged, a raw `#` and what comes after it included, since some servers keep one in a path.
  */
 export function isAllowed(settings: Settings, ip: string | undefined, url: string): boolean {
-    const path = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#\\]*/i, '').replace(/[?#].*$/s, '');
+    const path = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#\\]*/i, '').replace(/\?.*$/s, '');
     return settings.allowPaths.some((prefix) => path.startsWith(prefix) && !leadsOut(path.slice(prefix.length)))
         || (ip !== undefined && inRanges(ip, settings.allowIps));
 }

@@ -106,7 +106,7 @@ These are environment variables, under **Settings** > **Environment Variables** 
 | `TIMEOUT_MS` | `2500` | the longest a lookup may hold up a request |
 | `CACHE_TTL` | `3600` | how many seconds an answer is kept |
 
-A path has to stay inside the prefix that `ALLOW_PATHS` names. `/webhooks/..%2Fadmin` is checked although it starts with an allowed prefix, and `/webhooks/group%2Fproject` isn't.
+If your app has a `basePath`, leave it out of `ALLOW_PATHS`. A path has to stay inside the prefix that `ALLOW_PATHS` names. `/webhooks/..%2Fadmin` is checked although it starts with an allowed prefix, and `/webhooks/group%2Fproject` isn't.
 
 ## Costs and failures
 
