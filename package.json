@@ -1,0 +1,41 @@
+{
+    "name": "vpndetection-vercel",
+    "private": true,
+    "version": "1.0.0",
+    "description": "A Next.js app that asks the VPNDetection API what each visitor is behind, in its proxy, and refuses or marks VPNs, Tor and proxies before a page renders.",
+    "type": "module",
+    "license": "MIT",
+    "homepage": "https://vpndetection.io",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/vpndetection-io/vercel-plugin.git"
+    },
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "lint": "eslint",
+        "typecheck": "next typegen && tsc --noEmit",
+        "test": "next build && node --test test/*.test.*"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "dependencies": {
+        "vpndetection": "^6.4.2",
+        "geist": "^1.10.0",
+        "vpndetection-next": "^3.0.10",
+        "next": "^16.5.2",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@mslmio/eslint-config": "^2.8.0",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "eslint": "^10.17.0",
+        "typescript": "^6.0.3"
+    }
+}

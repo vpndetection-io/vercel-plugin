@@ -1,0 +1,42 @@
+import { VPNDetectionError } from 'vpndetection';
+import type { Lookup } from 'vpndetection/middleware';
+
+import { createClient, onceEach, resting } from './client.ts';
+import { parseSettings } from './config.ts';
+import { visitorRecord, type VisitorRecord } from './record.ts';
+import { judge } from './rules.ts';
+
+export { readVisitor } from './record.ts';
+
+const USER_AGENT = 'vpndetection-vercel/1.0.0';
+
+export const warn = onceEach((message) => console.warn(message));
+
+const parsed = parseSettings(process.env);
+
+/** What is wrong with the environment variables, each opening with the variable's name. No one is checked until it's empty. */
+export const problems = parsed.ok ? [] : parsed.problems;
+export const settings = parsed.ok ? parsed.settings : undefined;
+export const client = settings === undefined
+    ? undefined
+    : createClient(settings, USER_AGENT, 10_000, resting(fetch));
+
+if (problems.length > 0) {
+    warn(`checking no one until these are fixed: ${problems.join('; ')}`);
+}
+
+/** Look up any address and judge it by your rules, as the proxy does a visitor's. */
+export async function lookUp(ip: string): Promise<VisitorRecord | undefined> {
+    if (client === undefined || settings === undefined) {
+        return undefined;
+    }
+    let lookup: Lookup;
+    try {
+        lookup = { ip: ip, result: await client.lookup(ip), blocked: false };
+    } catch (err) {
+        const error = err instanceof VPNDetectionError ? err : new VPNDetectionError('network', String(err));
+        warn(`a lookup failed (${error.kind}): ${error.message}`);
+        lookup = { ip: ip, error: error, blocked: false };
+    }
+    return visitorRecord(lookup, judge(lookup, settings, warn));
+}

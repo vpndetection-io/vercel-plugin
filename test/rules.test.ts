@@ -1,0 +1,314 @@
+// The settings, the rules and what they send on, against answers as the API serves them.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+
+import { VPNDetection, VPNDetectionError } from 'vpndetection';
+import { createCore, type Lookup } from 'vpndetection/middleware';
+
+import { inRanges, parseRange } from '../lib/address.ts';
+import { createClient, resting } from '../lib/client.ts';
+import { isAllowed, parseSettings, type Env, type Settings } from '../lib/config.ts';
+import { headerValue, readVisitor, visitorRecord, withoutRecord } from '../lib/record.ts';
+import { refusal } from '../lib/refusal.ts';
+import { judge } from '../lib/rules.ts';
+
+type Answer = Record<string, unknown>;
+
+// A VPN server's answer on a paid plan, and a cloud server's on the free plan.
+const PAID = JSON.parse(readFileSync(new URL('./fixtures/paid.json', import.meta.url), 'utf8')) as Answer;
+const FREE = JSON.parse(readFileSync(new URL('./fixtures/free.json', import.meta.url), 'utf8')) as Answer;
+
+function settings(env: Env = {}): Settings {
+    const parsed = parseSettings({ VPNDETECTION_API_KEY: 'test-key', ...env });
+    assert.ok(parsed.ok, parsed.ok ? '' : parsed.problems.join());
+    return parsed.settings;
+}
+
+function problems(env: Env): string[] {
+    const parsed = parseSettings({ VPNDETECTION_API_KEY: 'test-key', ...env });
+    return parsed.ok ? [] : parsed.problems;
+}
+
+async function answered(answer: Answer): Promise<Lookup> {
+    const client = new VPNDetection({
+        apiKey: 'test-key', retries: 0, fetch: () => Promise.resolve(Response.json(answer)),
+    });
+    return { ip: String(answer['ip']), result: await client.lookup(String(answer['ip'])), blocked: false };
+}
+
+async function verdict(answer: Answer, env: Env) {
+    const warnings: string[] = [];
+    const found = judge(await answered(answer), settings(env), (message) => warnings.push(message));
+    return { ...found, warnings: warnings };
+}
+
+describe('settings', () => {
+    test('refuse VPNs and Tor unless told otherwise, and no one once BLOCK is emptied', () => {
+        const s = settings();
+        assert.deepEqual([s.block, settings({ BLOCK: '' }).block], [['vpn', 'tor'], []]);
+        assert.deepEqual([s.action, s.failClosed, s.forward, s.timeoutMs, s.cacheTtl], ['block', false, true, 2500, 3600]);
+    });
+
+    test('read lists in any spacing and case', () => {
+        const s = settings({
+            BLOCK: ' VPN,tor  hosting vpn', ACTION: 'LOG', FAIL_CLOSED: 'True',
+        });
+        assert.deepEqual(s.block, ['vpn', 'tor', 'hosting']);
+        assert.deepEqual([s.action, s.failClosed], ['log', true]);
+    });
+
+    test('name each value that is wrong', () => {
+        assert.match(problems({ VPNDETECTION_API_KEY: '' }).join(), /^VPNDETECTION_API_KEY is not set$/);
+        assert.match(problems({ BLOCK: 'vpn,proxy' }).join(), /^BLOCK names "proxy"/);
+        for (const url of ['https://user:secret@example.com', 'https://user:se/cret@example.com']) {
+            assert.equal(problems({ VPNDETECTION_BASE_URL: url }).join(),
+                'VPNDETECTION_BASE_URL holds a user name or a password, which a lookup cannot send');
+        }
+        assert.equal(settings({ VPNDETECTION_BASE_URL: 'https://example.com/@us/api' }).baseUrl, 'https://example.com/@us/api');
+        assert.match(problems({ VPNDETECTION_API_KEY: '\u201ckey\u201d' }).join(), /^VPNDETECTION_API_KEY holds a character/);
+        assert.match(problems({ ACTION: 'challenge' }).join(), /^ACTION is "challenge", not block or log$/);
+        assert.match(problems({ ALLOW_IPS: '10.0.0.0/33' }).join(), /^ALLOW_IPS names/);
+        assert.match(problems({ ALLOW_PATHS: 'health' }).join(), /^ALLOW_PATHS names "health"/);
+        assert.match(problems({ TIMEOUT_MS: '5' }).join(), /^TIMEOUT_MS is "5"/);
+        assert.equal(problems({ BLOCK: 'x', ACTION: 'y' }).length, 2);
+    });
+
+    test('leave listed addresses, ranges and paths alone', () => {
+        const s = settings({ ALLOW_IPS: '203.0.113.7, 198.51.100.0/24 2001:db8::/32', ALLOW_PATHS: '/webhooks/,/robots.txt' });
+        for (const ip of ['203.0.113.7', '198.51.100.9', '2001:db8::1', '::ffff:203.0.113.7']) {
+            assert.equal(isAllowed(s, ip, '/'), true, ip);
+        }
+        for (const ip of ['203.0.113.8', '2001:db9::1', undefined, 'nonsense']) {
+            assert.equal(isAllowed(s, ip, '/'), false, ip);
+        }
+        assert.equal(isAllowed(s, '203.0.113.8', '/webhooks/stripe'), true);
+        const out = [
+            '/webhook', '/webhooks/../admin', '/webhooks//../admin', '/webhooks/..%2Fadmin', '/webhooks/..%252Fadmin',
+            '/webhooks/%2e%2e/admin', '/webhooks/..\\admin', '/webhooks/..;/admin', '/admin?/webhooks/',
+        ];
+        for (const path of out) {
+            assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
+            assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), false, path);
+        }
+        for (const path of ['/webhooks/a.b..c', '/webhooks/group%2Fproject', '/webhooks/x?next=/../admin']) {
+            assert.equal(isAllowed(s, '203.0.113.8', path), true, path);
+            assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), true, path);
+        }
+    });
+});
+
+describe('ranges', () => {
+    test('hold the addresses in them, IPv4-mapped ones included', () => {
+        const held = [
+            ['10.0.0.0/8', '10.255.255.255'], ['0.0.0.0/0', '203.0.113.7'], ['203.0.113.7', '203.0.113.7'],
+            ['203.0.113.7/24', '203.0.113.200'], ['2001:db8::/32', '2001:DB8:ffff::1'], ['::/0', '2001:db8::1'],
+            ['::1', '0:0:0:0:0:0:0:1'], ['2001:db8::1:0:0:1', '2001:db8:0:0:1::1'], ['10.0.0.0/8', '::ffff:10.1.2.3'],
+            ['::ffff:10.0.0.0/104', '10.1.2.3'], ['::ffff:a00:0/104', '10.1.2.3'], ['64:ff9b::/96', '64:ff9b::1.2.3.4'],
+        ];
+        for (const [range = '', address = ''] of held) {
+            assert.equal(inRanges(address, [parseRange(range)!]), true, `${address} in ${range}`);
+        }
+        const outside = [
+            ['10.0.0.0/8', '11.0.0.0'], ['203.0.113.7/31', '203.0.113.8'], ['2001:db8::/32', '2001:db9::'],
+            ['0.0.0.0/0', '2001:db8::1'], ['::/0', '10.0.0.1'], ['10.0.0.0/8', 'nonsense'],
+        ];
+        for (const [range = '', address = ''] of outside) {
+            assert.equal(inRanges(address, [parseRange(range)!]), false, `${address} in ${range}`);
+        }
+    });
+
+    test('are nothing else', () => {
+        const wrong = [
+            '', '/', '10.0.0', '10.0.0.256', '010.0.0.1', '10.0.0.0/33', '10.0.0.0/', '10.0.0.0/8/8', '10.0.0.0/-1', ':', ':::',
+            '1::2::3', '1:2:3:4:5:6:7', '1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7:8::', '2001:db8::/129', '2001:dg8::1', '::ffff:1.2.3',
+            '::ffff:10.0.0.0/95', 'example.com',
+        ];
+        for (const text of wrong) {
+            assert.equal(parseRange(text), undefined, text);
+        }
+    });
+});
+
+describe('rules', () => {
+    test('match each signal by its flag', async () => {
+        const flags = {
+            vpn: 'is_vpn', tor: 'is_tor', pubproxy: 'is_pubproxy', resproxy: 'is_resproxy', mobproxy: 'is_mobproxy',
+            dcproxy: 'is_dcproxy', ispproxy: 'is_ispproxy', hosting: 'is_hosting', relay: 'is_relay', smtp: 'is_smtp',
+        };
+        const none = Object.fromEntries(Object.values(flags).map((flag) => [flag, false]));
+        for (const [signal, flag] of Object.entries(flags)) {
+            const hit = await verdict({ ...PAID, ...none, [flag]: true }, { BLOCK: signal });
+            assert.deepEqual([hit.matched, hit.signals], [true, [signal]], signal);
+            const miss = await verdict({ ...PAID, ...none }, { BLOCK: signal });
+            assert.deepEqual([miss.matched, miss.signals], [false, []], signal);
+        }
+    });
+
+    test('judge a privacy relay as a relay, never as the hosting network it runs on or a proxy it is seen in', async () => {
+        const relay = {
+            ...PAID, is_vpn: false, is_relay: true, is_hosting: true, is_pubproxy: true, is_resproxy: true,
+            is_mobproxy: true, is_dcproxy: true, is_ispproxy: true,
+        };
+        const others = 'hosting,pubproxy,resproxy,mobproxy,dcproxy,ispproxy';
+        assert.equal((await verdict(relay, { BLOCK: others })).matched, false);
+        assert.deepEqual((await verdict(relay, { BLOCK: `${others},relay` })).signals, ['relay']);
+        assert.deepEqual((await verdict({ ...relay, is_vpn: true }, { BLOCK: `${others},vpn` })).signals, ['vpn']);
+    });
+
+    test('never match a field the plan leaves out, and say so', async () => {
+        const hosting = await verdict(FREE, { BLOCK: 'vpn,tor,relay,hosting' });
+        assert.deepEqual([hosting.matched, hosting.warnings.length], [false, 1]);
+        assert.match(hosting.warnings[0] ?? '', /BLOCK names hosting.*isHosting/);
+        assert.deepEqual((await verdict({ ...FREE, is_vpn: true }, {})).signals, ['vpn'], 'a free key knows a VPN');
+    });
+
+    test('spare a bot whose operator vouches for its address', async () => {
+        const crawler = {
+            ...PAID, is_bot: true, bot: { provider: 'google', provider_name: 'Google', agents: ['Googlebot'], verified: true },
+        };
+        const found = await verdict(crawler, { BLOCK: 'vpn,hosting' });
+        assert.deepEqual([found.matched, found.signals, found.exempt], [false, [], 'verified-bot']);
+    });
+
+    test('say that hosting can refuse a search engine, where the plan names no bots', async () => {
+        const { bot: _, ...nameless } = PAID;
+        assert.match((await verdict(nameless, { BLOCK: 'hosting' })).warnings.join(), /which crawlers are genuine.*ALLOW_IPS/);
+        assert.deepEqual((await verdict(PAID, { BLOCK: 'hosting' })).warnings, []);
+        assert.deepEqual((await verdict(nameless, { BLOCK: 'vpn' })).warnings, []);
+    });
+
+    test('let a visitor through when the lookup fails, unless FAIL_CLOSED, and leave the log to the SDK', () => {
+        const failed = (kind: 'unauthorized' | 'quota_exceeded'): Lookup => (
+            { ip: '185.65.134.1', error: new VPNDetectionError(kind, 'no such key'), blocked: false }
+        );
+        const said: string[] = [];
+        const warn = (message: string) => void said.push(message);
+        assert.deepEqual(judge(failed('unauthorized'), settings({ BLOCK: 'vpn' }), warn), { matched: false, signals: [] });
+        assert.deepEqual(
+            judge(failed('quota_exceeded'), settings({ FAIL_CLOSED: 'true' }), warn), { matched: true, signals: ['unavailable'] },
+        );
+        assert.deepEqual(said, []);
+    });
+
+    test('match nothing on a private address, as in local development', async () => {
+        const local = await new VPNDetection({ apiKey: 'test-key' }).lookup('127.0.0.1');
+        const all = settings({ BLOCK: 'vpn,hosting,resproxy' });
+        assert.deepEqual(
+            judge({ ip: '127.0.0.1', result: local, blocked: false }, all, assert.fail), { matched: false, signals: [] },
+        );
+    });
+});
+
+describe('lookups', () => {
+    test('rest once three in a row found no API, and one asks again when a rest ends', async (t) => {
+        t.mock.timers.enable({ apis: ['Date'], now: 0 });
+        let sent = 0;
+        let next = () => Promise.reject<Response>(new Error('down'));
+        const send = resting(() => {
+            sent++;
+            return next();
+        });
+        for (let i = 0; i < 5; i++) {
+            await assert.rejects(send('https://api.example/185.65.134.1'));
+        }
+        assert.equal(sent, 3);
+        t.mock.timers.tick(30_001);
+        await Promise.allSettled([1, 2, 3].map(() => send('https://api.example/185.65.134.1')));
+        assert.equal(sent, 4, 'one of three at once asks after a rest');
+        t.mock.timers.tick(30_001);
+        next = () => Promise.resolve(new Response('', { status: 503 }));
+        assert.equal((await send('https://api.example/185.65.134.1')).status, 503);
+        await assert.rejects(send('https://api.example/185.65.134.1'), 'a server error is an outage too');
+        t.mock.timers.tick(30_001);
+        next = () => Promise.resolve(new Response('', { status: 429 }));
+        for (let i = 0; i < 5; i++) {
+            assert.equal((await send('https://api.example/185.65.134.1')).status, 429);
+        }
+        assert.equal(sent, 10, 'an answer, a refusal included, is no outage');
+        next = () => Promise.resolve(new Response('<html>maintenance</html>'));
+        for (let i = 0; i < 3; i++) {
+            assert.equal(await (await send('https://api.example/185.65.134.1')).text(), '<html>maintenance</html>');
+        }
+        await assert.rejects(send('https://api.example/185.65.134.1'), 'an error page is an outage too');
+        t.mock.timers.tick(30_001);
+        next = () => Promise.resolve(new Response(new ReadableStream({ pull: (c) => c.error(new Error('cut off')) })));
+        for (let i = 0; i < 2; i++) {
+            await assert.rejects(send('https://api.example/185.65.134.1'));
+        }
+        assert.equal(sent, 14, 'and so are headers with no answer behind them');
+    });
+
+    test('while they rest, an address with a kept answer is still judged, and a failed one still named', async () => {
+        let up = true;
+        const client = createClient(settings(), 'test/1', 10, resting(() => (
+            up ? Promise.resolve(Response.json(PAID)) : Promise.reject(new Error('down'))
+        )));
+        const core = createCore<string>({ client: client, retries: 0, onWarn: () => undefined }, (address) => address);
+        await core.evaluate('185.65.134.1');
+        up = false;
+        for (const ip of ['8.8.8.1', '8.8.8.2', '185.65.134.1', '8.8.8.3', '8.8.8.4']) {
+            await core.evaluate(ip);
+        }
+        const kept = await core.evaluate('185.65.134.1');
+        assert.deepEqual(judge(kept!, settings({ BLOCK: 'vpn' }), assert.fail).signals, ['vpn']);
+        const failed = await core.evaluate('8.8.8.5');
+        assert.deepEqual([failed?.ip, failed?.error?.kind], ['8.8.8.5', 'network']);
+    });
+});
+
+describe('the header', () => {
+    test('takes the place of any a visitor sent, spelled as a server might read it', () => {
+        const sent = new Headers({
+            'X-VPNDetection': 'a', 'X_VPNDetection': 'b', 'X.VPNDetection': 'c', 'X~VPNDetection': 'd', 'X!VPNDetection': 'e',
+            'x-vpndetection-note': 'f', accept: '*/*',
+        });
+        assert.deepEqual([...withoutRecord(sent).keys()], ['accept', 'x-vpndetection-note']);
+    });
+
+    test('carries the answer as served, in ASCII alone', async () => {
+        const answer = { ...PAID, location: { ...PAID['location'] as Answer, city: 'S\u00e3o Paulo' } };
+        const value = headerValue(visitorRecord(await answered(answer), { matched: true, signals: ['vpn'] }));
+        assert.match(value, /^[\x20-\x7e]+$/);
+        const read = JSON.parse(value) as { ip: string; signals: string[]; result: Answer };
+        assert.deepEqual([read.ip, read.signals], ['185.65.134.1', ['vpn']]);
+        assert.deepEqual(read.result, answer);
+        assert.deepEqual(readVisitor(new Headers({ 'x-vpndetection': value })), read);
+        assert.equal(readVisitor(new Headers()), undefined);
+        assert.equal(readVisitor(new Headers({ 'x-vpndetection': 'forged' })), undefined);
+    });
+
+    test('drops long lists before it outgrows a server\'s header limit, never the flags', async () => {
+        const service = {
+            port: 443, tls_ok: true, session_ok: true, status_code: 200, server: 'nginx', location: '',
+            title: 'A page title of ordinary length', cert_subject_cn: 'example.com', cert_subject_o: '',
+            cert_issuer_dn: 'C=US, O=Google Trust Services, CN=WR2', cert_browser_trusted: true, tls_version: 'TLSv1.3',
+            first_seen: '2026-09-27', last_seen: '2026-12-11',
+        };
+        const busy = { ...PAID, web: Array.from({ length: 40 }, (_, i) => ({ ...service, port: 8000 + i })) };
+        const value = headerValue(visitorRecord(await answered(busy), { matched: false, signals: [] }));
+        assert.ok(value.length <= 7000, String(value.length));
+        const read = JSON.parse(value) as { result: Answer };
+        assert.equal('web' in read.result, false);
+        assert.deepEqual([read.result['is_vpn'], read.result['is_web']], [true, PAID['is_web']]);
+        assert.deepEqual(read.result['asn'], PAID['asn']);
+    });
+});
+
+describe('a refusal', () => {
+    test('is a page for a browser and JSON for anything else', () => {
+        const html = refusal('text/html,*/*', '185.65.134.1', ['vpn', 'dcproxy']);
+        assert.deepEqual([html.status, html.headers['content-type']], [403, 'text/html; charset=utf-8']);
+        assert.match(html.body, /through a VPN or through a proxy\. Turn it off and reload the page\./);
+        assert.match(html.body, /185\.65\.134\.1/);
+        const json = refusal('application/json', undefined, ['vpn']);
+        assert.deepEqual([json.status, JSON.parse(json.body)], [403, { error: 'access denied' }]);
+    });
+
+    test('says why in words, and escapes yours', () => {
+        const body = (signals: string[], message?: string) => refusal('text/html', undefined, signals, message).body;
+        assert.match(body(['hosting']), /from a hosting or cloud network\.</);
+        assert.match(body(['unavailable']), /Try again in a minute/);
+        assert.match(body(['vpn'], '<b>No</b>'), /&#60;b&#62;No&#60;\/b&#62;/);
+    });
+});
