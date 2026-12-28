@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2026-12-28
+
+### Fixes
+
+- Check a path under an `ALLOW_PATHS` prefix that spells a dot or a slash in a way some older servers still read, such as `/webhooks/%c0%ae%c0%ae/admin` or `/webhooks/%u002e%u002e/admin`: it was let through with no lookup ([`6ce2b4c`](https://github.com/vpndetection-io/vercel-plugin/commit/6ce2b4c5722989389dbaf4db6735588fa79ea65c)) ([`d2f5342`](https://github.com/vpndetection-io/vercel-plugin/commit/d2f53428fbafb0bcac222dac6d4730636618d46e))
+- Say in the log when a lookup is answered as a bad request, as with a wrong `VPNDETECTION_BASE_URL`. Nobody was checked and nothing said so ([`6ce2b4c`](https://github.com/vpndetection-io/vercel-plugin/commit/6ce2b4c5722989389dbaf4db6735588fa79ea65c)) ([`782637b`](https://github.com/vpndetection-io/vercel-plugin/commit/782637b26f8f4fee2897f2a128fe1414ac233be4))
+- Take SDK 6.5.0 and `vpndetection-next` 3.0.11 ([`932a734`](https://github.com/vpndetection-io/vercel-plugin/commit/932a7347a74d893b69e7857ac2a8cef2f50de768))
+
 ## 1.0.2 - 2026-12-28
 
 ### Fixes
