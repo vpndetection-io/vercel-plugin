@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.2 - 2026-12-28
+
+### Fixes
+
+- Check a path that steps out of `ALLOW_PATHS` around a NUL, such as `/webhooks/%252e%252e%00x` or `/webhooks/%2%00e%2%00e%00x`: it was let through with no lookup ([`d39d7ca`](https://github.com/vpndetection-io/vercel-plugin/commit/d39d7ca93f79491ad6d76859c4ca77ab122417a2)) ([`de12556`](https://github.com/vpndetection-io/vercel-plugin/commit/de12556078470ee2c0209f26e580482df1ee6f60))
+- Keep a login out of the log when the base URL is typed without `https://` in front ([`d39d7ca`](https://github.com/vpndetection-io/vercel-plugin/commit/d39d7ca93f79491ad6d76859c4ca77ab122417a2))
+- Go on asking about the next visitor after a gateway answers one lookup with a `403` page of its own, which stopped every lookup for half a minute ([`d39d7ca`](https://github.com/vpndetection-io/vercel-plugin/commit/d39d7ca93f79491ad6d76859c4ca77ab122417a2))
+
 ## 1.0.1 - 2026-12-27
 
 ### Fixes
