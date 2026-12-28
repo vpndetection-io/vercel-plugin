@@ -19,13 +19,20 @@ export interface Verdict {
 
 /**
  * Judge one visitor's lookup against the settings. `warn` hears of a signal the answer lacks because your plan doesn't
- * include it, which never matches; a lookup that failed is the SDK's to log. A bot whose operator vouches for its address is
- * never refused for where it comes from, since search engines crawl from hosting networks. Where the plan doesn't say who
- * they are, `warn` hears that `hosting` can catch them.
+ * include it, which never matches; a lookup that failed is the SDK's to log, bar a bad request. A bot whose operator vouches for
+ * its address is never refused for where it comes from, since search engines crawl from hosting networks. Where the plan
+ * doesn't say who they are, `warn` hears that `hosting` can catch them.
  */
 export function judge(lookup: Lookup, settings: Settings, warn: (message: string) => void): Verdict {
     const result = lookup.result;
     if (result === undefined) {
+        // The SDK keeps quiet about a bad request, since elsewhere a visitor can cause one. Here the address is the
+        // platform's own. It says a 404 itself, and one with no status was never sent.
+        const status = lookup.error?.kind === 'bad_request' ? lookup.error.status : undefined;
+        if (status !== undefined && status !== 404) {
+            warn(`a lookup was answered with ${status}, which the API never does to an address, so visitors are not being `
+                + 'checked: is VPNDETECTION_BASE_URL right?');
+        }
         return settings.failClosed
             ? { matched: true, signals: ['unavailable'] }
             : { matched: false, signals: [] };

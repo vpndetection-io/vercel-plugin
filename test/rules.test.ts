@@ -90,12 +90,18 @@ describe('settings', () => {
             '/webhooks/%2%09e%2%09e/admin', '/webhooks/..%00x', '/webhooks/.\t./admin',
             '/webhooks/%252e%252e%00x', '/webhooks/%2%00e%2%00e/admin', '/webhooks/%2%00e%2%00e%2500x', '/webhooks/%2%00e%2%00e%00x',
             '/webhooks/..%20x', '/webhooks/..%7f/admin',
+            // Spellings of a dot or a slash that some older servers still read, in any round of decoding.
+            '/webhooks/%u002e%u002e/admin', '/webhooks/..%u002Fadmin', '/webhooks/%c0%ae%c0%ae/admin', '/webhooks/..%c1%9cadmin',
+            '/webhooks/..%e0%80%afadmin', '/webhooks/..%f0%80%80%afadmin', '/webhooks/%25c0%25ae%25c0%25ae/admin',
+            '/webhooks/..%25u002Fadmin', '/webhooks/%c%000%ae%c0%ae/admin', '/webhooks/%%00u002e%u002e/admin',
+            '/webhooks/%u0%0902e%u002e/admin', '/webhooks/%2%00e%c0%2%00e/admin',
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
             assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), false, path);
         }
-        for (const path of ['/webhooks/a.b..c', '/webhooks/group%2Fproject', '/webhooks/x?next=/../admin', '/webhooks/a%00b', '/webhooks/Q3%20.%20final.pdf']) {
+        for (const path of ['/webhooks/a.b..c', '/webhooks/group%2Fproject', '/webhooks/x?next=/../admin', '/webhooks/a%00b', '/webhooks/Q3%20.%20final.pdf',
+            '/webhooks/100%25', '/webhooks/caf%C3%A9', '/webhooks/%e0%a4%a8%f0%9f%98%80']) {
             assert.equal(isAllowed(s, '203.0.113.8', path), true, path);
             assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), true, path);
         }
@@ -192,6 +198,22 @@ describe('rules', () => {
         assert.deepEqual(
             judge(failed('quota_exceeded'), settings({ FAIL_CLOSED: 'true' }), warn), { matched: true, signals: ['unavailable'] },
         );
+        assert.deepEqual(said, []);
+    });
+
+    test('say when a lookup is a bad request, which the API answers no address with', async () => {
+        const said: string[] = [];
+        const warn = (message: string) => void said.push(message);
+        const client = createClient(settings(), 'test/1', 10, () => Promise.resolve(Response.json({}, { status: 400 })));
+        const core = createCore<string>({ client: client, retries: 0 }, (address) => address);
+        assert.deepEqual(judge((await core.evaluate('185.65.134.1'))!, settings(), warn), { matched: false, signals: [] });
+        assert.match(said.join('\n'), /answered with 400, which the API never does.*VPNDETECTION_BASE_URL/);
+        said.length = 0;
+        // The SDK says a 404 itself, and one with no status was never sent.
+        for (const status of [404, undefined]) {
+            const error = new VPNDetectionError('bad_request', 'no', status);
+            judge({ ip: '185.65.134.1', error: error, blocked: false }, settings(), warn);
+        }
         assert.deepEqual(said, []);
     });
 
