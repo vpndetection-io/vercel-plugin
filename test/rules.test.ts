@@ -96,13 +96,20 @@ describe('settings', () => {
             '/webhooks/..%25u002Fadmin', '/webhooks/%c%000%ae%c0%ae/admin', '/webhooks/%%00u002e%u002e/admin',
             '/webhooks/%u0%0902e%u002e/admin', '/webhooks/%2%00e%c0%2%00e/admin', '/webhooks/..%e0%2580%25afadmin',
             '/webhooks/..%25e0%80%afadmin', '/webhooks/..%f8%80%80%80%afadmin', '/webhooks/..%fc%80%80%80%80%afadmin',
+            '/webhooks/.%09.%00x', '/webhooks/..\0x', '/webhooks/..%f0%2580%2580%25afadmin',
+            '/webhooks/%ef%bc%8e%ef%bc%8e/admin', '/webhooks/..%ef%bc%8fadmin', '/webhooks/..%ef%bc%bcadmin',
+            '/webhooks/..%25ef%25bc%258fadmin', '/webhooks/%e0%40%ae%e0%40%ae/admin', '/webhooks/..%c0\xafadmin',
+            '/webhooks/%e2%80%a5/admin', '/webhooks/..%e2%88%95admin', '/webhooks/%ef%b9%92%ef%b9%92/admin',
+            '/webhooks/..%ef%bc%852fadmin',
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
             assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), false, path);
         }
         for (const path of ['/webhooks/a.b..c', '/webhooks/group%2Fproject', '/webhooks/x?next=/../admin', '/webhooks/a%00b', '/webhooks/Q3%20.%20final.pdf',
-            '/webhooks/100%25', '/webhooks/caf%C3%A9', '/webhooks/%e0%a4%a8%f0%9f%98%80']) {
+            '/webhooks/100%25', '/webhooks/caf%C3%A9', '/webhooks/%e0%a4%a8%f0%9f%98%80',
+            '/webhooks/%e0%a4%b9', '/webhooks/%f0%9f%98%80', '/webhooks/%25E6%2597%25A5', '/webhooks/10%25de.png',
+            '/webhooks/100%25%20des.pdf', '/webhooks/%e2%80%a6', '/webhooks/caf\u00e9']) {
             assert.equal(isAllowed(s, '203.0.113.8', path), true, path);
             assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), true, path);
         }

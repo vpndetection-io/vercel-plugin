@@ -102,14 +102,17 @@ export function parseSettings(env: Env): Parsed {
 }
 
 // A step up or in place, with either slash, with the semicolon a Java server ends a part of a path at, and with the marks
-// a path itself ends at. A NUL stands for any control character or space here, which is nothing to one server and the end
-// of the path to another, so it may stand between any two characters and after the last.
+// a path itself ends at. A NUL stands here for any control character, space or DEL: nothing to one server and the end of the
+// path to another, so it may stand between any two characters and after the last.
 const DOTS = /(?:^|[/\\])\0?\.\0?\.?\0?(?:[/\\;?#\0]|$)/;
 const ESCAPE = /%\0?([0-9a-f])\0?([0-9a-f])/gi;
-// A dot or a slash in a spelling no browser sends and some older servers still read: `%u002e`, or UTF-8 longer than it has
-// to be, `%c0%ae`. It is looked for with every mark inside it read as nothing, and with a byte an earlier round decoded
-// written as its escape again, since each round of `%e0%2580%25af` holds only a part of one.
-const ODD = /%(?:u[0-9a-f]{4}|c[01]|e0%[89]|f[08c]%8)/i;
+// A dot, a slash or a percent sign in a spelling that some servers still read as one: `%u002e`, UTF-8 longer than it has to be
+// such as `%c0%ae`, or a look-alike such as the full-width dot. A character here is a byte, so a look-alike is two or three.
+const ODD = new RegExp([
+    /%[uU][0-9a-fA-F]{4}/,
+    /[\xc0\xc1\xf5-\xff]|\xe0(?![\xa0-\xbf])|\xf0(?![\x90-\xbf])/,
+    /\xe2(?:\x80[\xa4\xa5]|\x81\x84|\x88[\x95\x96])|\xef(?:\xb9[\x92\xa8\xaa]|\xbc[\x85\x8e\x8f\xbc])/,
+].map((one) => one.source).join('|'));
 
 /**
  * Whether what follows an allowed path can lead out of it: `/webhooks/..%2Fadmin` is `/admin` to many servers, and
@@ -119,9 +122,7 @@ function leadsOut(rest: string): boolean {
     let text = rest;
     for (let round = 0; round < 4; round++) {
         text = text.replace(/[\0- \x7f]+/g, '\0');
-        const spelled = text.replaceAll('\0', '')
-            .replace(/[\x80-\xff]/g, (byte) => `%${byte.charCodeAt(0).toString(16)}`);
-        if (DOTS.test(text) || ODD.test(spelled)) {
+        if (DOTS.test(text) || ODD.test(text.replaceAll('\0', ''))) {
             return true;
         }
         const decoded = text.replace(ESCAPE, (_, high: string, low: string) => String.fromCharCode(parseInt(high + low, 16)));
