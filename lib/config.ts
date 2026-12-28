@@ -102,20 +102,19 @@ export function parseSettings(env: Env): Parsed {
 }
 
 // A step up or in place, with either slash, with the semicolon a Java server ends a part of a path at, and with the marks
-// a path itself ends at. A NUL is nothing to one server and the end of the path to another, so it may stand between any two
-// characters and at either end.
+// a path itself ends at. A NUL stands for any control character or space here, which is nothing to one server and the end
+// of the path to another, so it may stand between any two characters and at either end.
 const DOTS = /(?:^|[/\\\0])\0?\.\0?\.?\0?(?:[/\\;?#\0]|$)/;
 const ESCAPE = /%\0?([0-9a-f])\0?([0-9a-f])/gi;
 
 /**
  * Whether what follows an allowed path can lead out of it: `/webhooks/..%2Fadmin` is `/admin` to many servers, and
- * `/webhooks/..%252Fadmin` where a proxy and an app each decode it once. An escape that hides no step is let be. Other
- * control characters and spaces count for nothing, since a URL parser drops a tab between two dots.
+ * `/webhooks/..%252Fadmin` where a proxy and an app each decode it once. An escape that hides no step is let be.
  */
 function leadsOut(rest: string): boolean {
     let text = rest;
     for (let round = 0; round < 4; round++) {
-        text = [...text].filter((char) => char > ' ' || char === '\0').join('').replace(/\0+/g, '\0');
+        text = text.replace(/[\0- ]+/g, '\0');
         if (DOTS.test(text)) {
             return true;
         }
