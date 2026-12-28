@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.4 - 2026-12-28
+
+### Fixes
+
+- Check a path under an `ALLOW_PATHS` prefix that spells a dot or a slash with a look-alike, such as `/webhooks/%e2%80%a5/admin` or one with full-width dots: it was let through with no lookup, though some servers read `/admin` in it ([`d37e917`](https://github.com/vpndetection-io/vercel-plugin/commit/d37e917c6074bb010d4995a175cb866dd43c5218)), ([`257ce22`](https://github.com/vpndetection-io/vercel-plugin/commit/257ce2279c79e5eab07ea41226f46f055058c3fc))
+
 ## 1.0.3 - 2026-12-28
 
 ### Fixes
