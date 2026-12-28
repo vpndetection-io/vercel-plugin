@@ -61,7 +61,7 @@ describe('settings', () => {
     test('name each value that is wrong', () => {
         assert.match(problems({ VPNDETECTION_API_KEY: '' }).join(), /^VPNDETECTION_API_KEY is not set$/);
         assert.match(problems({ BLOCK: 'vpn,proxy' }).join(), /^BLOCK names "proxy"/);
-        for (const url of ['https://user:secret@example.com', 'https://user:se/cret@example.com']) {
+        for (const url of ['https://user:secret@example.com', 'https://user:se/cret@example.com', 'user:secret@example.com']) {
             assert.equal(problems({ VPNDETECTION_BASE_URL: url }).join(),
                 'VPNDETECTION_BASE_URL holds a user name or a password, which a lookup cannot send');
         }
@@ -88,6 +88,7 @@ describe('settings', () => {
             '/webhooks/%2e%2e/admin', '/webhooks/..\\admin', '/webhooks/..;/admin', '/admin?/webhooks/',
             '/webhooks/#/../../admin', '/webhooks/..%3f', '/webhooks/%2e%09%2e/admin', '/webhooks/.%0A.%2Fadmin', '/webhooks/..%00/admin',
             '/webhooks/%2%09e%2%09e/admin', '/webhooks/..%00x', '/webhooks/.\t./admin',
+            '/webhooks/%252e%252e%00x', '/webhooks/%2%00e%2%00e/admin',
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
@@ -259,6 +260,10 @@ describe('lookups', () => {
             await send('https://api.example/185.65.134.1');
             assert.equal(sent, 2, String(status));
         }
+        const pages = [new Response('<h1>Forbidden</h1>', { status: 403 }), Response.json({ is_vpn: false })];
+        const behind = resting(() => Promise.resolve(pages.shift()!));
+        assert.deepEqual([(await behind('https://api.example/a')).status, (await behind('https://api.example/b')).status], [403, 200],
+            'a gateway\'s own page is one lookup\'s alone');
         t.mock.timers.reset();
     });
 

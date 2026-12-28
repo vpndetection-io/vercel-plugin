@@ -108,18 +108,22 @@ const DOTS = /(?:^|[/\\])\.\.?(?:[/\\;?#]|$)/;
 /**
  * Whether what follows an allowed path can lead out of it: `/webhooks/..%2Fadmin` is `/admin` to many servers, and
  * `/webhooks/..%252Fadmin` where a proxy and an app each decode it once. An escape that hides no step is let be. Control
- * characters and spaces count for nothing, since a URL parser drops a tab between two dots, and a NUL also as the end of
- * the path, which it is to a server that reads a C string.
+ * characters and spaces count for nothing, since a URL parser drops a tab between two dots, and a NUL is judged as the end
+ * of a part too, which it is to a server that stops reading there.
  */
 function leadsOut(rest: string): boolean {
+    return holdsStep(rest, '') || holdsStep(rest, '/');
+}
+
+function holdsStep(rest: string, nul: string): boolean {
     let text = rest;
-    for (let i = 0; i < 4; i++) {
-        const bare = [...text].filter((char) => char > ' ').join('');
-        if (DOTS.test(text.replaceAll('\0', '/')) || DOTS.test(bare)) {
+    for (let round = 0; round < 4; round++) {
+        text = [...text.replaceAll('\0', nul)].filter((char) => char > ' ').join('');
+        if (DOTS.test(text)) {
             return true;
         }
-        const decoded = bare.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-        if (decoded === bare) {
+        const decoded = text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+        if (decoded === text) {
             return false;
         }
         text = decoded;
@@ -151,14 +155,15 @@ function field<T>(parse: (value: string, fail: (message: string) => never) => T,
     }));
 }
 
-// A login in a base URL, one with a slash in its password included, which reads as no URL at all. An `@` in its path is none.
+// A login in a base URL, with a slash in its password or no scheme in front too, so that no message repeats one. An `@` in a
+// URL's path is none.
 function holdsLogin(baseUrl: string): boolean {
     if (!baseUrl.includes('@')) {
         return false;
     }
     try {
         const url = new URL(baseUrl);
-        return url.username !== '' || url.password !== '';
+        return !/^https?:$/.test(url.protocol) || url.username !== '' || url.password !== '';
     } catch {
         return true;
     }
