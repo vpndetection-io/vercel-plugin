@@ -107,8 +107,9 @@ export function parseSettings(env: Env): Parsed {
 const DOTS = /(?:^|[/\\])\0?\.\0?\.?\0?(?:[/\\;?#\0]|$)/;
 const ESCAPE = /%\0?([0-9a-f])\0?([0-9a-f])/gi;
 // A dot or a slash in a spelling no browser sends and some older servers still read: `%u002e`, or UTF-8 longer than it has
-// to be, `%c0%ae`. It is looked for with every mark inside it read as nothing.
-const ODD = /%(?:u[0-9a-f]{4}|c[01]|e0%[89]|f0%8)/i;
+// to be, `%c0%ae`. It is looked for with every mark inside it read as nothing, and with a byte an earlier round decoded
+// written as its escape again, since each round of `%e0%2580%25af` holds only a part of one.
+const ODD = /%(?:u[0-9a-f]{4}|c[01]|e0%[89]|f[08c]%8)/i;
 
 /**
  * Whether what follows an allowed path can lead out of it: `/webhooks/..%2Fadmin` is `/admin` to many servers, and
@@ -118,7 +119,9 @@ function leadsOut(rest: string): boolean {
     let text = rest;
     for (let round = 0; round < 4; round++) {
         text = text.replace(/[\0- \x7f]+/g, '\0');
-        if (DOTS.test(text) || ODD.test(text.replaceAll('\0', ''))) {
+        const spelled = text.replaceAll('\0', '')
+            .replace(/[\x80-\xff]/g, (byte) => `%${byte.charCodeAt(0).toString(16)}`);
+        if (DOTS.test(text) || ODD.test(spelled)) {
             return true;
         }
         const decoded = text.replace(ESCAPE, (_, high: string, low: string) => String.fromCharCode(parseInt(high + low, 16)));

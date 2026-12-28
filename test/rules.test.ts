@@ -94,7 +94,8 @@ describe('settings', () => {
             '/webhooks/%u002e%u002e/admin', '/webhooks/..%u002Fadmin', '/webhooks/%c0%ae%c0%ae/admin', '/webhooks/..%c1%9cadmin',
             '/webhooks/..%e0%80%afadmin', '/webhooks/..%f0%80%80%afadmin', '/webhooks/%25c0%25ae%25c0%25ae/admin',
             '/webhooks/..%25u002Fadmin', '/webhooks/%c%000%ae%c0%ae/admin', '/webhooks/%%00u002e%u002e/admin',
-            '/webhooks/%u0%0902e%u002e/admin', '/webhooks/%2%00e%c0%2%00e/admin',
+            '/webhooks/%u0%0902e%u002e/admin', '/webhooks/%2%00e%c0%2%00e/admin', '/webhooks/..%e0%2580%25afadmin',
+            '/webhooks/..%25e0%80%afadmin', '/webhooks/..%f8%80%80%80%afadmin', '/webhooks/..%fc%80%80%80%80%afadmin',
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
