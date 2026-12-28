@@ -89,13 +89,13 @@ describe('settings', () => {
             '/webhooks/#/../../admin', '/webhooks/..%3f', '/webhooks/%2e%09%2e/admin', '/webhooks/.%0A.%2Fadmin', '/webhooks/..%00/admin',
             '/webhooks/%2%09e%2%09e/admin', '/webhooks/..%00x', '/webhooks/.\t./admin',
             '/webhooks/%252e%252e%00x', '/webhooks/%2%00e%2%00e/admin', '/webhooks/%2%00e%2%00e%2500x', '/webhooks/%2%00e%2%00e%00x',
-            '/webhooks/..%20x',
+            '/webhooks/..%20x', '/webhooks/..%7f/admin',
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
             assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), false, path);
         }
-        for (const path of ['/webhooks/a.b..c', '/webhooks/group%2Fproject', '/webhooks/x?next=/../admin', '/webhooks/a%00b', '/webhooks/a%20b.txt']) {
+        for (const path of ['/webhooks/a.b..c', '/webhooks/group%2Fproject', '/webhooks/x?next=/../admin', '/webhooks/a%00b', '/webhooks/Q3%20.%20final.pdf']) {
             assert.equal(isAllowed(s, '203.0.113.8', path), true, path);
             assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), true, path);
         }
