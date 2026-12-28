@@ -27,9 +27,10 @@ export function judge(lookup: Lookup, settings: Settings, warn: (message: string
     const result = lookup.result;
     if (result === undefined) {
         // The SDK keeps quiet about a bad request, since elsewhere a visitor can cause one. Here the address is the
-        // platform's own. It says a 404 itself, and one with no status was never sent.
+        // platform's own. It says a 404 itself, and one with no status was never sent. An app run off its platform can take
+        // the address from the visitor, who writes what they like in a zone.
         const status = lookup.error?.kind === 'bad_request' ? lookup.error.status : undefined;
-        if (status !== undefined && status !== 404) {
+        if (status !== undefined && status !== 404 && !lookup.ip?.includes('%')) {
             warn(`a lookup was answered with ${status}, which the API never does to an address, so visitors are not being `
                 + 'checked: is VPNDETECTION_BASE_URL right?');
         }

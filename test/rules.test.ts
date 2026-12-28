@@ -210,10 +210,10 @@ describe('rules', () => {
         assert.deepEqual(judge((await core.evaluate('185.65.134.1'))!, settings(), warn), { matched: false, signals: [] });
         assert.match(said.join('\n'), /answered with 400, which the API never does.*VPNDETECTION_BASE_URL/);
         said.length = 0;
-        // The SDK says a 404 itself, and one with no status was never sent.
-        for (const status of [404, undefined]) {
+        // The SDK says a 404 itself, one with no status was never sent, and a zone is any text a visitor writes.
+        for (const [status, ip] of [[404, '185.65.134.1'], [undefined, '185.65.134.1'], [400, '2606:4700::1%x']] as const) {
             const error = new VPNDetectionError('bad_request', 'no', status);
-            judge({ ip: '185.65.134.1', error: error, blocked: false }, settings(), warn);
+            judge({ ip: ip, error: error, blocked: false }, settings(), warn);
         }
         assert.deepEqual(said, []);
     });
