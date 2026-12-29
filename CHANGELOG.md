@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.5 - 2026-12-29
+
+### Fixes
+
+- Take vpndetection 6.5.1 and vpndetection-next 3.0.12, whose middleware reads an address written with its port and knows three more crawlers ([`ba389da`](https://github.com/vpndetection-io/vercel-plugin/commit/ba389da6426568a8e400d187dcb0d6c136c244cf))
+
 ## 1.0.4 - 2026-12-28
 
 ### Fixes
