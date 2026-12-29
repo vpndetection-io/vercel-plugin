@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.6 - 2026-12-29
+
+### Fixes
+
+- Check more paths that can step out of `ALLOW_PATHS`, such as `/webhooks/..%ff/admin` or one with an invisible character between its dots. They were let through with no lookup, though some servers read `/admin` in them ([`758b331`](https://github.com/vpndetection-io/vercel-plugin/commit/758b3312c10835c0b5c09d452f83950a2e889e44)) ([`0e61d5f`](https://github.com/vpndetection-io/vercel-plugin/commit/0e61d5f3be954b7a2ff17b09414fdc7be85f3f93)) ([`fee36db`](https://github.com/vpndetection-io/vercel-plugin/commit/fee36db20cf4389e964dc0f80c735d4ff5797f25)) ([`9d6e70a`](https://github.com/vpndetection-io/vercel-plugin/commit/9d6e70aee7a615c9129b6c0f8f4f76ddd6b974f8))
+- Name a `VPNDETECTION_BASE_URL` with an `@` in its path as a wrong setting. The vpndetection library refuses one since 6.5.1, which the last release took, and no visitor was checked ([`758b331`](https://github.com/vpndetection-io/vercel-plugin/commit/758b3312c10835c0b5c09d452f83950a2e889e44))
+
 ## 1.0.5 - 2026-12-29
 
 ### Fixes
