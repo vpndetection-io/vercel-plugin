@@ -185,7 +185,7 @@ function shorten(text: string): string {
     return text.replace(/\0{7,}/g, '\0'.repeat(6));
 }
 
-// The most of a path's readings that is gone through together, in characters, each counted as 64 at least.
+// The most of a path's readings that is gone through together, in characters. Fastly's runtime takes some 80 ms over as much.
 const WORK = 32_768;
 const ROUNDS = 6;
 
@@ -208,12 +208,9 @@ function leadsOut(rest: string): boolean {
         const next: [string, RegExp][] = [];
         for (const [long, pattern] of texts) {
             const text = shorten(long);
-            work += Math.max(text.length, 64);
-            if (work > WORK) {
-                return true;
-            }
             for (const [read, step] of readings(text, pattern)) {
-                if (step.test(read)) {
+                work += read.length;
+                if (work > WORK || step.test(read)) {
                     return true;
                 }
                 // Without a percent sign, no later round reads it any other way.
