@@ -118,7 +118,8 @@ describe('settings', () => {
             `/webhooks/..%fc${'%c2%ad'.repeat(200)}/admin`, '/webhooks/x%25c1%1c..%25c1%1c..%25c1%1cadmin',
             '/webhooks/%c0%c0%ae%c0%c0%ae/admin', '/webhooks/.%ef%b8%8f./admin', '/webhooks/..%25%e2%91%b3/admin',
             '/webhooks/%c0%25%ef%bd%91e%c0%25%ef%bd%91e/admin', '/webhooks/%e2%85%9f../admin',
-            `/webhooks/${'a'.repeat(5000)}/../../admin`, `/webhooks/%20${'a'.repeat(5000)}`,
+            `/webhooks/${'a'.repeat(5000)}/../../admin`,
+            '/webhooks/.%udb40%udc01./admin', '/webhooks/%c0%ff%ae%c0%ff%ae/admin', `/webhooks/%20${'a'.repeat(20_000)}`,
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
@@ -134,7 +135,10 @@ describe('settings', () => {
             '/webhooks/.well-known/x', '/webhooks/r%25C3%25A9sum%25C3%25A9.pdf', '/webhooks/caf%25E9.pdf',
             '/webhooks/l%25u2019%25E9t%25E9.pdf', '/webhooks/x%25E9y%25z%u00e9w.pdf', '/webhooks/x%25y%u00e9z%C0w.pdf',
             '/webhooks/d%25E9j%25E0%2520vu%2520%25u20AC%2520no%25EBl.pdf',
-            `/webhooks/${'a'.repeat(5000)}`]) {
+            `/webhooks/${'a'.repeat(5000)}`,
+            '/webhooks/.%E9t%E9/x.pdf', '/webhooks/%C9.%20Dupont.pdf', '/webhooks/50%25if.%20b.pdf',
+            `/webhooks/${'aB3-'.repeat(1500)}%3D%3D`,
+            `/webhooks/${'d%25E9j%25E0%2520vu%2520%25u20AC%2520'.repeat(12)}.pdf`]) {
             assert.equal(isAllowed(s, '203.0.113.8', path), true, path);
             assert.equal(isAllowed(s, '203.0.113.8', `https://example.com${path}`), true, path);
         }
