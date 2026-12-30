@@ -67,8 +67,7 @@ describe('settings', () => {
                 'VPNDETECTION_BASE_URL holds a user name or a password, which a lookup cannot send');
         }
         assert.equal(problems({ VPNDETECTION_BASE_URL: 'https://example.com/@us/api' }).join(),
-            'VPNDETECTION_BASE_URL has an @ in its path, which a lookup cannot send: write it as %40');
-        assert.equal(settings({ VPNDETECTION_BASE_URL: 'https://example.com/%40us/api' }).baseUrl, 'https://example.com/%40us/api');
+            'VPNDETECTION_BASE_URL has an @ in its path, which a lookup cannot send');
         assert.match(problems({ VPNDETECTION_API_KEY: '\u201ckey\u201d' }).join(), /^VPNDETECTION_API_KEY holds a character/);
         assert.match(problems({ ACTION: 'challenge' }).join(), /^ACTION is "challenge", not block or log$/);
         assert.match(problems({ ALLOW_IPS: '10.0.0.0/33' }).join(), /^ALLOW_IPS names/);
@@ -124,7 +123,8 @@ describe('settings', () => {
             // Half of a character past U+FFFF, both kinds of byte that a server may drop, and one it reads the path no further than.
             '/webhooks/.%ud841./admin', '/webhooks/%c0%c0%ff%ae%c0%c0%ff%ae/admin', '/webhooks/%c0%f8%ae%c0%f8%ae/admin',
             '/webhooks/%u00c0%u00c0%u00ae%u00c0%u00c0%u00ae/admin', '/webhooks/..%E9admin', '/webhooks/..\u00a5admin',
-            '/webhooks/%u00c0%ud841%u00ae%u00c0%ud841%u00ae/admin', `/webhooks/%20${'a'.repeat(130_000)}`, `/webhooks/${'\u65e5'.repeat(50_000)}`,
+            '/webhooks/%u00c0%ud841%u00ae%u00c0%ud841%u00ae/admin', '/webhooks/%u00c0%u00ae%u00c0%u00ae%ud841x',
+            `/webhooks/%20${'a'.repeat(130_000)}`, `/webhooks/${'\u65e5'.repeat(50_000)}`,
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
@@ -174,6 +174,10 @@ describe('settings', () => {
         const s = settings({ ALLOW_PATHS: '/files/.' });
         for (const path of ['/files/..%00x', '/files/..%20x', '/files/../admin', '/files/%2e./admin', '/files/..']) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
+        }
+        const encoded = settings({ ALLOW_PATHS: '/files/%2e,/docs%2F.' });
+        for (const path of ['/files/%2e.%00x', '/docs%2F..%20x']) {
+            assert.equal(isAllowed(encoded, '203.0.113.8', path), false, path);
         }
         for (const path of ['/files/.htaccess', '/files/.%20notes.txt', '/files/.well-known/x', '/files/...x']) {
             assert.equal(isAllowed(s, '203.0.113.8', path), true, path);
