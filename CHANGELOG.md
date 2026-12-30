@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.8 - 2026-12-30
+
+### Fixes
+
+- Look up three more spellings of a path that can step out of `ALLOW_PATHS`, such as `/webhooks/.%80.%E9admin`. They were let through with no lookup, though some servers read the parent folder in them ([`e9a2513`](https://github.com/vpndetection-io/vercel-plugin/commit/e9a25132e11e23ad5bbcdda1cdeac8e2c50acd75), [`d70dc2b`](https://github.com/vpndetection-io/vercel-plugin/commit/d70dc2b3b7afb3fbb2db128d589716fa24378d23))
+- Leave names of emoji written as `%ud83d%ude00` alone under `ALLOW_PATHS`. One such as `😀.😀.😀x.pdf` was looked up, and its visitor could be refused ([`e9a2513`](https://github.com/vpndetection-io/vercel-plugin/commit/e9a25132e11e23ad5bbcdda1cdeac8e2c50acd75), [`d70dc2b`](https://github.com/vpndetection-io/vercel-plugin/commit/d70dc2b3b7afb3fbb2db128d589716fa24378d23))
+- Take a `VPNDETECTION_BASE_URL` with an empty login, such as `https://@api.example.com`. It was refused as one with an `@` in its path ([`e9a2513`](https://github.com/vpndetection-io/vercel-plugin/commit/e9a25132e11e23ad5bbcdda1cdeac8e2c50acd75), [`d70dc2b`](https://github.com/vpndetection-io/vercel-plugin/commit/d70dc2b3b7afb3fbb2db128d589716fa24378d23))
+
 ## 1.0.7 - 2026-12-30
 
 ### Fixes
