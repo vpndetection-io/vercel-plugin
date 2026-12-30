@@ -67,7 +67,8 @@ describe('settings', () => {
                 'VPNDETECTION_BASE_URL holds a user name or a password, which a lookup cannot send');
         }
         assert.equal(problems({ VPNDETECTION_BASE_URL: 'https://example.com/@us/api' }).join(),
-            'VPNDETECTION_BASE_URL has an @ in its path, which a lookup cannot send');
+            'VPNDETECTION_BASE_URL has an @ in its path, which a lookup cannot send: write it as %40');
+        assert.equal(settings({ VPNDETECTION_BASE_URL: 'https://example.com/%40us/api' }).baseUrl, 'https://example.com/%40us/api');
         assert.match(problems({ VPNDETECTION_API_KEY: '\u201ckey\u201d' }).join(), /^VPNDETECTION_API_KEY holds a character/);
         assert.match(problems({ ACTION: 'challenge' }).join(), /^ACTION is "challenge", not block or log$/);
         assert.match(problems({ ALLOW_IPS: '10.0.0.0/33' }).join(), /^ALLOW_IPS names/);
@@ -120,6 +121,9 @@ describe('settings', () => {
             '/webhooks/%c0%25%ef%bd%91e%c0%25%ef%bd%91e/admin', '/webhooks/%e2%85%9f../admin',
             `/webhooks/${'a'.repeat(5000)}/../../admin`,
             '/webhooks/.%udb40%udc01./admin', '/webhooks/%c0%ff%ae%c0%ff%ae/admin', `/webhooks/%20${'a'.repeat(20_000)}`,
+            // Half of a character past U+FFFF, both kinds of byte that a server may drop, and one it reads the path no further than.
+            '/webhooks/.%ud841./admin', '/webhooks/%c0%c0%ff%ae%c0%c0%ff%ae/admin', '/webhooks/%c0%f8%ae%c0%f8%ae/admin',
+            '/webhooks/%u00c0%u00c0%u00ae%u00c0%u00c0%u00ae/admin', '/webhooks/..%E9admin', '/webhooks/..\u00a5admin',
         ];
         for (const path of out) {
             assert.equal(isAllowed(s, '203.0.113.8', path), false, path);
@@ -137,6 +141,7 @@ describe('settings', () => {
             '/webhooks/d%25E9j%25E0%2520vu%2520%25u20AC%2520no%25EBl.pdf',
             `/webhooks/${'a'.repeat(5000)}`,
             '/webhooks/.%E9t%E9/x.pdf', '/webhooks/%C9.%20Dupont.pdf', '/webhooks/50%25if.%20b.pdf',
+            '/webhooks/5%C2%A5.%20Sale.pdf', '/webhooks/.%20notes.txt', '/webhooks/%u042E%u0410%u0420.pdf',
             `/webhooks/${'aB3-'.repeat(1500)}%3D%3D`,
             `/webhooks/${'d%25E9j%25E0%2520vu%2520%25u20AC%2520'.repeat(12)}.pdf`]) {
             assert.equal(isAllowed(s, '203.0.113.8', path), true, path);
@@ -165,7 +170,7 @@ describe('settings', () => {
 
     test('read a path that nobody could read through quickly', () => {
         const s = settings({ ALLOW_PATHS: '/webhooks/' });
-        for (const run of ['%c2%ad', '%u0000', '%00']) {
+        for (const run of ['%c2%ad', '%u0000', '%00', '%c0%ff%00%e9%25', '%u00c0%ff%c0']) {
             const start = performance.now();
             isAllowed(s, '203.0.113.8', `/webhooks/%fc${run.repeat(200)}`);
             assert.ok(performance.now() - start < 1000, `${run} took ${performance.now() - start} ms`);
