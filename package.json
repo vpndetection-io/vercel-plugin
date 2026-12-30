@@ -1,7 +1,7 @@
 {
     "name": "vpndetection-vercel",
     "private": true,
-    "version": "1.0.6",
+    "version": "1.0.7",
     "description": "A Next.js app that asks the VPNDetection API what each visitor is behind, in its proxy, and refuses or marks VPNs, Tor and proxies before a page renders.",
     "type": "module",
     "license": "MIT",

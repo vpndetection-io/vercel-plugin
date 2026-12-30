@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.7 - 2026-12-30
+
+### Fixes
+
+- Look up more paths that can step out of `ALLOW_PATHS`, such as `/webhooks/..%E9admin`. They were let through with no lookup, though some servers read `/admin` or its parent folder in them ([`5edc923`](https://github.com/vpndetection-io/vercel-plugin/commit/5edc92370e1ae63bc9bb8c0335ecc84490e51e2d), [`1a56f49`](https://github.com/vpndetection-io/vercel-plugin/commit/1a56f4929a2054cb4049dedc96d5abf666d04e9a), [`fd8d905`](https://github.com/vpndetection-io/vercel-plugin/commit/fd8d905695503488dd25b8b1d47e755a6ac4c083))
+- Leave more ordinary names alone under `ALLOW_PATHS`. One such as `. notes.txt` or `5¥. Sale.pdf` was looked up, and its visitor could be refused ([`5edc923`](https://github.com/vpndetection-io/vercel-plugin/commit/5edc92370e1ae63bc9bb8c0335ecc84490e51e2d), [`1a56f49`](https://github.com/vpndetection-io/vercel-plugin/commit/1a56f4929a2054cb4049dedc96d5abf666d04e9a), [`fd8d905`](https://github.com/vpndetection-io/vercel-plugin/commit/fd8d905695503488dd25b8b1d47e755a6ac4c083))
+
 ## 1.0.6 - 2026-12-29
 
 ### Fixes
