@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.9 - 2026-12-31
+
+### Fixes
+
+- Look up one more spelling of a path that can step out of `ALLOW_PATHS`, such as `/webhooks/%E9.%E9.%FFadmin`. It was let through with no lookup, though some servers read the parent folder in it. A file name whose initials are written in KOI8-R can be looked up now too ([`55b616a`](https://github.com/vpndetection-io/vercel-plugin/commit/55b616ad5b05cb537a82ef99690cc21081e2a8fd))
+- Take Next.js 16.5.3 ([`f6003d1`](https://github.com/vpndetection-io/vercel-plugin/commit/f6003d17782490cb7a13bbc003301654336e293e))
+
 ## 1.0.8 - 2026-12-30
 
 ### Fixes
