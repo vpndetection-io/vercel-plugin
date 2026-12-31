@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.10 - 2026-12-31
+
+### Fixes
+
+- Check visitors even on a path in `ALLOW_PATHS` when `X-Original-URL` or `X-Rewrite-URL` can send them to another page. The check also covers more ways to write a path that can leave the allowed folder. ([`9271ecc`](https://github.com/vpndetection-io/vercel-plugin/commit/9271eccea75487f67caf4a25faf9bbfc9b32b639))
+
 ## 1.0.9 - 2026-12-31
 
 ### Fixes
