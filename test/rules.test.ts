@@ -79,11 +79,12 @@ describe('settings', () => {
 
     test('a header that can change the path leaves only the address exemption', () => {
         const s = settings({ ALLOW_IPS: '203.0.113.7', ALLOW_PATHS: '/webhooks/' });
-        for (const name of ['X-Original-URL', 'X-Rewrite-Url', 'X_Original_Url', 'x.rewrite.url']) {
+        for (const name of ['X-Original-URL', 'X-Rewrite-Url', 'X_Original_Url', 'x.rewrite.url',
+            'X-Script-Name', 'x_script.name', 'Script-Name', 'SCRIPT_NAME', 'script.name', 'PATH_INFO', 'Path-Info', 'path.info']) {
             assert.equal(isAllowed(s, '203.0.113.8', '/webhooks/live', ['Host', name]), false, name);
             assert.equal(isAllowed(s, '203.0.113.7', '/webhooks/live', [name]), true, name);
         }
-        assert.equal(isAllowed(s, '203.0.113.8', '/webhooks/live', ['X-Original-URL-Note']), true);
+        assert.equal(isAllowed(s, '203.0.113.8', '/webhooks/live', ['X-Original-URL-Note', 'X-Script-Name-Note', 'X-Path-Info']), true);
     });
 
     test('leave listed addresses, ranges and paths alone', () => {
@@ -137,6 +138,7 @@ describe('settings', () => {
             '/webhooks/.%80.%E9admin', '/webhooks/%80..%E9admin', '/webhooks/..%80admin',
             '/webhooks/%E9.%E9.%FFadmin', '/webhooks/%FF.%FF.%E9admin',
             '/webhooks/%F8.%F8.%FFadmin',
+            '/webhooks/%e0%40%ae%e0%40%ae%c0admin', '/webhooks/%F8.%F8.%F5admin',
             '/webhooks/%F5.%F5.%FFadmin',
             '/webhooks/%c0%ae%c0%ae%c0%c0admin',
             '/webhooks/%c0%ae%c0%ae%e0%41%a1admin',
@@ -196,8 +198,8 @@ describe('settings', () => {
     });
 
     test('look up a step out that an allowed path ending in a dot begins', () => {
-        const s = settings({ ALLOW_PATHS: '/files/.' });
-        for (const path of ['/files/..%00x', '/files/..%20x', '/files/../admin', '/files/%2e./admin', '/files/..']) {
+        const s = settings({ ALLOW_PATHS: '/files/., /files/%u002e, /files/v1.' });
+        for (const path of ['/files/%u002e%ud83d%ude00/secret', '/files/.%ud83d%ude00/secret', '/files/..%00x', '/files/..%20x', '/files/../admin', '/files/%2e./admin', '/files/..']) {
             assert.equal(isAllowed(s, '203.0.113.8', path, []), false, path);
         }
         const encoded = settings({ ALLOW_PATHS: '/files/%2e,/docs%2F.' });
@@ -205,7 +207,7 @@ describe('settings', () => {
             assert.equal(isAllowed(encoded, '203.0.113.8', path, []), false, path);
         }
         assert.equal(isAllowed(settings({ ALLOW_PATHS: '/files/%252e' }), '203.0.113.8', '/files/%252e%252e%2500x', []), false);
-        for (const path of ['/files/.htaccess', '/files/.%20notes.txt', '/files/.well-known/x', '/files/...x']) {
+        for (const path of ['/files/.a/%C9./x.pdf', '/files/v1.2/%C9./x.pdf', '/files/.htaccess', '/files/.%20notes.txt', '/files/.well-known/x', '/files/...x']) {
             assert.equal(isAllowed(s, '203.0.113.8', path, []), true, path);
         }
     });

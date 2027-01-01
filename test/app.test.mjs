@@ -153,6 +153,9 @@ describe('with rules', () => {
         assert.deepEqual([res.status, await res.json()], [200, null]);
         assert.equal((await app.get('/api/health', '185.65.134.21')).status, 404);
         assert.equal((await app.get('/api/health', VPN, { 'X-Original-URL': '/status' })).status, 403);
+        for (const name of ['X-Script-Name', 'SCRIPT_NAME', 'PATH_INFO']) {
+            assert.equal((await app.get('/api/health', VPN, { [name]: '/status' })).status, 403, name);
+        }
         assert.equal(seen.some((call) => ['185.65.134.20', '185.65.134.21'].includes(call.ip)), false);
     });
 });
