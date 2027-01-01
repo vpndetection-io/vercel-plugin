@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.11 - 2027-01-01
+
+### Fixes
+
+- Check visitors on a path in `ALLOW_PATHS` when the request carries `X-Script-Name`, `SCRIPT_NAME` or `PATH_INFO`, which can send your server to another page. More ways to write a path that leaves an allowed folder are checked too. ([`3b0b3be`](https://github.com/vpndetection-io/vercel-plugin/commit/3b0b3be0a805de2af6234a4fb5b27745caf9aa13))
+
 ## 1.0.10 - 2026-12-31
 
 ### Fixes
