@@ -200,7 +200,8 @@ describe('settings', () => {
     test('look up a step out right behind an allowed path that ends in a name', () => {
         const s = settings({ ALLOW_PATHS: '/assets' });
         for (const path of ['/assets../admin', '/assets..%2Fadmin', '/assets%2e%2e/admin', '/assets/../admin', '/assets..',
-            '/assets-v2../admin', '/assets/img../admin', '/assets/img%2e%2e/admin', '/assets/img..;/admin']) {
+            '/assets-v2../admin', '/assets/img../admin', '/assets/img%2e%2e/admin', '/assets/img..;/admin',
+            '/assets/img..%E9/admin', '/assets-v2..%80/admin', '/assets/img.%80./admin', '/assets/img..%00x', '/assets/img.%80.%00x', '/assets/img%2e%2e%2500x']) {
             assert.equal(isAllowed(s, '203.0.113.8', path, []), false, path);
         }
         for (const path of ['/assets', '/assets/app.js', '/assets-v2/app.js', '/assets.json', '/assets/caf%C3%A9.png',
@@ -210,9 +211,10 @@ describe('settings', () => {
     });
 
     test('look up a step out that an allowed path ending in a dot begins', () => {
-        const s = settings({ ALLOW_PATHS: '/files/., /files/%u002e, /files/v1.' });
+        const s = settings({ ALLOW_PATHS: '/files/., /files/%u002e, /files/%252e, /files/v1.' });
         for (const path of ['/files/%u002e%ud83d%ude00/secret', '/files/.%ud83d%ude00/secret', '/files/..%00x', '/files/..%20x', '/files/../admin', '/files/%2e./admin', '/files/..',
-            '/files/.%00x', '/files/.%2500x', '/files/%u002e%00x', '/files/.%20%00x', '/files/.%80%00x', '/files/.%C0%80x', '/files/.%E2%80%8B%00x']) {
+            '/files/.%00x', '/files/.%2500x', '/files/%u002e%00x', '/files/.%20%00x', '/files/.%80%00x', '/files/.%C0%80x', '/files/.%E2%80%8B%00x',
+            '/files/.%20%2500x', '/files/.%2520%00x', '/files/%252e%00x', '/files/.%F0%80%80%80x', '/files/.%u0100x', '/files/.%C0%2580x']) {
             assert.equal(isAllowed(s, '203.0.113.8', path, []), false, path);
         }
         const encoded = settings({ ALLOW_PATHS: '/files/%2e,/docs%2F.' });
@@ -232,6 +234,9 @@ describe('settings', () => {
             isAllowed(s, '203.0.113.8', `/webhooks/%fc${run.repeat(200)}`, []);
             assert.ok(performance.now() - start < 1000, `${run} took ${performance.now() - start} ms`);
         }
+        const start = performance.now();
+        isAllowed(s, '203.0.113.8', `/webhooks/a${'%u002e'.repeat(5000)}`, []);
+        assert.ok(performance.now() - start < 1000, `a run of dots took ${performance.now() - start} ms`);
     });
 });
 
