@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.12 - 2027-01-02
+
+### Fixes
+
+- Check visitors who ask for `/assets../admin` when `ALLOW_PATHS` names `/assets`. A server that maps the path to a folder can open the one above it. A folder name further down that ends in two dots counts too, and so do more ways to end a path early, such as `/files/.%00x`. ([`7e8888d`](https://github.com/vpndetection-io/vercel-plugin/commit/7e8888db6241e679fff60cea18627ccdeedd9018)) ([`fde9ee9`](https://github.com/vpndetection-io/vercel-plugin/commit/fde9ee9ba799241bb7876de62a80d90bc389550f))
+
 ## 1.0.11 - 2027-01-01
 
 ### Fixes
