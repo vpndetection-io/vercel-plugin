@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.13 - 2027-01-02
+
+### Fixes
+
+- Check visitors who ask for `/assets/img%c0%ae%c0%ae%00x` when `ALLOW_PATHS` names `/assets`. Some older servers read that as the folder above, and it skipped the check, as it did with full-width dots. ([`00d2db5`](https://github.com/vpndetection-io/vercel-plugin/commit/00d2db57409822637d6339782581247393e38ddd))
+
 ## 1.0.12 - 2027-01-02
 
 ### Fixes
