@@ -197,9 +197,22 @@ describe('settings', () => {
         assert.deepEqual(wrong, []);
     });
 
+    test('look up a step out right behind an allowed path that ends in a name', () => {
+        const s = settings({ ALLOW_PATHS: '/assets' });
+        for (const path of ['/assets../admin', '/assets..%2Fadmin', '/assets%2e%2e/admin', '/assets/../admin', '/assets..',
+            '/assets-v2../admin', '/assets/img../admin', '/assets/img%2e%2e/admin', '/assets/img..;/admin']) {
+            assert.equal(isAllowed(s, '203.0.113.8', path, []), false, path);
+        }
+        for (const path of ['/assets', '/assets/app.js', '/assets-v2/app.js', '/assets.json', '/assets/caf%C3%A9.png',
+            '/assets/wait.../a', '/assets/hm..%20a.txt', '/assets/a..b/c']) {
+            assert.equal(isAllowed(s, '203.0.113.8', path, []), true, path);
+        }
+    });
+
     test('look up a step out that an allowed path ending in a dot begins', () => {
         const s = settings({ ALLOW_PATHS: '/files/., /files/%u002e, /files/v1.' });
-        for (const path of ['/files/%u002e%ud83d%ude00/secret', '/files/.%ud83d%ude00/secret', '/files/..%00x', '/files/..%20x', '/files/../admin', '/files/%2e./admin', '/files/..']) {
+        for (const path of ['/files/%u002e%ud83d%ude00/secret', '/files/.%ud83d%ude00/secret', '/files/..%00x', '/files/..%20x', '/files/../admin', '/files/%2e./admin', '/files/..',
+            '/files/.%00x', '/files/.%2500x', '/files/%u002e%00x', '/files/.%20%00x', '/files/.%80%00x', '/files/.%C0%80x', '/files/.%E2%80%8B%00x']) {
             assert.equal(isAllowed(s, '203.0.113.8', path, []), false, path);
         }
         const encoded = settings({ ALLOW_PATHS: '/files/%2e,/docs%2F.' });
@@ -207,7 +220,7 @@ describe('settings', () => {
             assert.equal(isAllowed(encoded, '203.0.113.8', path, []), false, path);
         }
         assert.equal(isAllowed(settings({ ALLOW_PATHS: '/files/%252e' }), '203.0.113.8', '/files/%252e%252e%2500x', []), false);
-        for (const path of ['/files/.a/%C9./x.pdf', '/files/v1.2/%C9./x.pdf', '/files/.htaccess', '/files/.%20notes.txt', '/files/.well-known/x', '/files/...x']) {
+        for (const path of ['/files/.a/%C9./x.pdf', '/files/v1.2/%C9./x.pdf', '/files/.htaccess', '/files/.%20notes.txt', '/files/.%20off%25.txt', '/files/.well-known/x', '/files/...x']) {
             assert.equal(isAllowed(s, '203.0.113.8', path, []), true, path);
         }
     });
